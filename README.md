@@ -91,6 +91,22 @@ flowchart TD
 在桌面版选择源收藏夹，点击「智能分析（预览）」，再选择「复制」或「移动」，确认后点击「一键归类到 B 站」。
 复制是默认选项，保留原夹内的收藏。移动只允许写入自己名下可确认的私密收藏夹，会先复制并核对目标条目，再从原夹移出对应视频，不会删除收藏夹。目标夹和原夹相同则不移动。遇到部分失败时，请先刷新 B 站确认进度，再重新分析。
 
+## 抖音收藏学习笔记
+
+批量读取本地收藏，按作品编号去重。点赞与观看历史不进入学习队列。每篇笔记有核心主题、学习重点、逐条原文依据和回看链接。只有标题或链接的作品留在待处理文件，已有笔记不会被覆盖。
+
+1. 提供本地收藏 JSON，支持 DouyinDataReview 导出的 `records.favorite_videos` 和带 `收藏列表` 等明确字段的抖音档案 JSON。也可把从收藏夹复制的分享文字或作品链接放进一个 UTF-8 TXT。JSON 仅提取收藏字段。TXT 由用户选择内容。
+2. 将有正文的字幕或逐字稿按作品编号命名，如 `7554367014857461001.txt`。也可提供同名的 Markdown、SRT 或 VTT 文件。准备命令使用字幕优先于作品文案。有可用的本地视频或音频时，可安装 `faster-whisper` 后传入 `--media`，附件按作品编号命名并在本地转写。
+3. 使用此前配置的 DeepSeek 模型，或设置 `DEEPSEEK_API_KEY`。只有 `summarize` 会发送待处理正文给配置的模型。导出的笔记可以放到 Obsidian 剪藏目录。
+
+```bash
+python douyin_study.py prepare 收藏导出.json --transcripts 字幕目录 --out temp/抖音待处理.json
+python douyin_study.py summarize temp/抖音待处理.json --out temp/抖音摘要.json
+python douyin_study.py export temp/抖音待处理.json temp/抖音摘要.json --out temp/学习笔记
+```
+
+用已有 AI 助手也可提炼，无需另外配置模型。将待处理文件中有正文的作品交给助手，要求按作品编号输出 JSON。每条填写 `kind`、`topic` 和 `points`，其中 `kind` 为 `study` 或 `skip`。学习类包含 1 至 5 条 `point` 和对应的逐字 `evidence`，证据必须能在同一作品正文中找到。纯氛围类用 `skip` 和空 `points`。把结果保存为摘要文件，再运行上面的 `export`。补充全篇字幕后重新运行准备和提炼，自动提炼会根据正文变化重新处理。
+
 ## 🔒 隐私与安全声明
 
 - **本地存储**：您的登录凭证（Cookies）和 API Key 仅保存在您本地设备上（`bilibili_cookie.json` 和 `app_config.json`），绝不上传到任何第三方服务器。

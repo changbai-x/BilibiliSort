@@ -11,6 +11,7 @@ dist/
 # User credentials and privacy sensitive files (NEVER COMMIT)
 bilibili_cookie.json
 app_config.json
+user_config.json
 created_folders.json
 bili_login_qr.png
 
