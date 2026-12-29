@@ -19,6 +19,7 @@ bili_login_qr.png
 temp/
 knowledge_base/
 *.log
+debug.log
 
 # Environments
 .env
