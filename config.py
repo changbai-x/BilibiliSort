@@ -1,5 +1,6 @@
 import os
 import json
+import copy
 from typing import Dict, Any, List
 
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "user_config.json")
@@ -55,7 +56,12 @@ DEFAULT_CONFIG = {
     "base_url": "https://api.deepseek.com/v1",
     "model": "deepseek-flash",
     "user_instruction": "",                 # 用户的个性化需求/自由指令
-    "selected_topics": DEFAULT_SELECTED_TOPICS # 用户挑选的当前文件夹列表
+    "selected_topics": DEFAULT_SELECTED_TOPICS, # 用户挑选的当前文件夹列表
+    # 来源：个人管家（2026-12-29 移植），路径跨平台化，避免写死 Windows 盘符
+    "obsidian_vault_dir": os.path.join(os.path.expanduser("~"), "柏雯博"),
+    "obsidian_clippings_subdir": os.path.join("00 Inbox", "Clippings"),
+    "enable_ai_summary": True,
+    "ai_backend": "auto"                    # auto | api | codex | off
 }
 
 class ConfigManager:
@@ -65,13 +71,14 @@ class ConfigManager:
             try:
                 with open(CONFIG_FILE, "r", encoding="utf-8") as f:
                     cfg = json.load(f)
-                    for k, v in DEFAULT_CONFIG.items():
-                        if k not in cfg:
-                            cfg[k] = v
-                    return cfg
+                    if isinstance(cfg, dict):
+                        for k, v in DEFAULT_CONFIG.items():
+                            if k not in cfg:
+                                cfg[k] = copy.deepcopy(v)
+                        return cfg
             except Exception:
                 pass
-        return DEFAULT_CONFIG.copy()
+        return copy.deepcopy(DEFAULT_CONFIG)
 
     @staticmethod
     def save_config(cfg: Dict[str, Any]):

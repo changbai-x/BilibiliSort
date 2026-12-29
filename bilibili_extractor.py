@@ -95,6 +95,35 @@ class BilibiliExtractor:
                 lines.append(f"[{m:02d}:{s:02d}] {content}")
         return "\n".join(lines)
 
+    def format_subtitles_for_obsidian(self, subtitle_body: List[Dict[str, Any]], chunk_seconds: int = 30) -> str:
+        """按固定时间窗口聚合为 Obsidian 剪藏标准块 (**M:SS** · 文本)"""
+        if not subtitle_body:
+            return ""
+        blocks = []
+        bucket_start = None
+        bucket_texts = []
+        for item in subtitle_body:
+            try:
+                from_time = float(item.get("from", 0) or 0)
+            except (TypeError, ValueError):
+                from_time = 0.0
+            content = (item.get("content") or "").strip()
+            if not content:
+                continue
+            if bucket_start is None:
+                bucket_start = from_time
+            if from_time - bucket_start >= chunk_seconds and bucket_texts:
+                m, s = divmod(int(bucket_start), 60)
+                blocks.append(f"**{m}:{s:02d}** · {' '.join(bucket_texts)}")
+                bucket_start = from_time
+                bucket_texts = [content]
+            else:
+                bucket_texts.append(content)
+        if bucket_texts and bucket_start is not None:
+            m, s = divmod(int(bucket_start), 60)
+            blocks.append(f"**{m}:{s:02d}** · {' '.join(bucket_texts)}")
+        return "\n\n".join(blocks)
+
     def get_audio_stream_url(self, bvid: str, cid: int) -> Optional[str]:
         """获取视频音轨流地址（用于无字幕时下载转写）"""
         url = f"https://api.bilibili.com/x/player/playurl?bvid={bvid}&cid={cid}&fnval=16"
