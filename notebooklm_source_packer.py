@@ -2,6 +2,7 @@ import os
 import sys
 import time
 import re
+import json
 from typing import Dict, Any, List, Optional
 
 # 确保控制台 UTF-8
@@ -97,7 +98,10 @@ class NotebookLMSourcePacker:
             print(f"正在下载音频流...")
             ok = self.transcriber.download_audio_with_ffmpeg(
                 audio_url, temp_audio,
-                headers={"Referer": "https://www.bilibili.com"}
+                headers={
+                    "Referer": "https://www.bilibili.com",
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36",
+                }
             )
             if not ok:
                 print("❌ 音频流下载失败")
@@ -187,21 +191,59 @@ class NotebookLMSourcePacker:
 
 PROCESSED_BVIDS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "processed_bvids.json")
 
+def rebuild_processed_from_disk() -> List[str]:
+    """增量记录损坏时，从本地源文件目录与知识库已有文件重建已处理清单"""
+    vault_root = os.environ.get("BILISORT_VAULT_ROOT") or os.path.join(os.path.expanduser("~"), "柏雯博")
+    scan_dirs = [
+        NOTEBOOKLM_SOURCES_DIR,
+        os.path.join(vault_root, "30 资源库", "07 外部资料"),
+        os.path.join(vault_root, "20 认知线", "04 摄取源", "01 B站视频"),
+    ]
+    bvids = set()
+    for d in scan_dirs:
+        if os.path.isdir(d):
+            for fn in os.listdir(d):
+                m = re.search(r"(BV[0-9A-Za-z]{10})", fn)
+                if m:
+                    bvids.add(m.group(1))
+    if bvids:
+        print(f"[自愈] 从磁盘重建 {len(bvids)} 条已处理记录")
+    return sorted(bvids)
+
+
 def load_processed_bvids() -> List[str]:
     if os.path.exists(PROCESSED_BVIDS_FILE):
         try:
             with open(PROCESSED_BVIDS_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception:
-            pass
-    return []
+                data = json.load(f)
+                if isinstance(data, list):
+                    return [str(x) for x in data]
+        except Exception as e:
+            # 文件损坏时从磁盘自愈重建并立即落盘
+            print(f"⚠️ 增量记录解析失败，触发磁盘自愈: {e}")
+    rebuilt = rebuild_processed_from_disk()
+    if rebuilt:
+        try:
+            tmp_path = PROCESSED_BVIDS_FILE + ".tmp"
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                json.dump(rebuilt, f, ensure_ascii=False, indent=2)
+            os.replace(tmp_path, PROCESSED_BVIDS_FILE)
+        except Exception as we:
+            print(f"⚠️ 自愈落盘失败: {we}")
+    return rebuilt
+
 
 def save_processed_bvids(bvids: List[str]):
+    """读-合并-原子写：防止并发或多进程场景下把增量记录写空"""
     try:
-        with open(PROCESSED_BVIDS_FILE, "w", encoding="utf-8") as f:
-            json.dump(bvids, f, ensure_ascii=False, indent=2)
-    except Exception:
-        pass
+        current = load_processed_bvids()
+        merged = sorted(set(str(x) for x in current) | set(str(x) for x in bvids))
+        tmp_path = PROCESSED_BVIDS_FILE + ".tmp"
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            json.dump(merged, f, ensure_ascii=False, indent=2)
+        os.replace(tmp_path, PROCESSED_BVIDS_FILE)
+    except Exception as e:
+        print(f"⚠️ 保存增量记录失败: {e}")
 
 def sync_new_favorites(limit: int = 10) -> List[Dict[str, Any]]:
     """增量监听最新收藏：全自动对比并只处理最新收藏的新视频"""

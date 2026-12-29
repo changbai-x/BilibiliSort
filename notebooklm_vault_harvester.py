@@ -13,8 +13,9 @@ if sys.platform.startswith("win"):
     except Exception:
         pass
 
-VAULT_ROOT = "D:\\柏雯博"
-INBOX_DIR = os.path.join(VAULT_ROOT, "00 Inbox")
+VAULT_ROOT = os.environ.get("BILISORT_VAULT_ROOT") or os.path.join(os.path.expanduser("~"), "柏雯博")
+# 2026-11-10（个人管家移植）：自动收割件属导入原始内容，统一落 Clippings（库规白名单区，允许保留原始标题）
+INBOX_DIR = os.path.join(VAULT_ROOT, "00 Inbox", "Clippings")
 RESOURCE_DIR = os.path.join(VAULT_ROOT, "30 资源库", "07 外部资料")
 ATTACHMENTS_DIR = os.path.join(VAULT_ROOT, "_附件")
 
@@ -95,9 +96,9 @@ class NotebookLMVaultHarvester:
             audio_embed_md = f"\n> 🎙️ **NotebookLM 双主播播客速览**：\n> ![[{target_audio_name}]]\n"
             print(f"✅ 已将播客音频移入附件库: {target_audio_name}")
 
-        # 2. 清洗正文与添加双链
-        sanitized_body = self.sanitize_content(raw_text)
-        linked_body = self.extract_keywords_to_wikilinks(sanitized_body)
+        # 2. 清洗正文；自动双链已停用（2026-11-10，个人管家移植）：原始转录稿的 [[概念]] 链目标多不存在，
+        # 批量产生门禁断链；双链留给人工提炼沉淀时再补
+        linked_body = self.sanitize_content(raw_text)
 
         # 3. 构造符合 AGENTS.md 规范的完整笔记
         note_content = f"""---
